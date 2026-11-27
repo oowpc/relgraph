@@ -1,0 +1,116 @@
+# -*- coding: utf-8 -*-
+"""交互式概念图 HTML 生成(vis-network, 点击边查看证据句)。"""
+import json
+
+TEMPLATE = """<!doctype html>
+<html lang="zh"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__</title>
+<script src="https://cdn.jsdelivr.net/npm/vis-network@9.1.9/dist/vis-network.min.js"></script>
+<style>
+body { margin:0; font-family:"Microsoft YaHei",system-ui,sans-serif; color:#222; }
+#bar { padding:8px 12px; border-bottom:1px solid #ddd; display:flex; gap:18px;
+       flex-wrap:wrap; align-items:center; font-size:14px; }
+#wrap { display:flex; height:calc(100vh - 47px); }
+#net { flex:1; min-width:0; }
+#panel { width:360px; border-left:1px solid #ddd; padding:12px; overflow:auto; font-size:13px; }
+#panel h3 { margin:4px 0 8px; font-size:15px; line-height:1.5; }
+.ev { background:#f6f6f6; border-radius:6px; padding:8px 10px; margin:6px 0; line-height:1.7; }
+.tag { padding:1px 7px; border-radius:4px; color:#fff; font-size:12px; }
+label { color:#666; } input[type=checkbox]{ margin-right:2px; }
+#q { padding:2px 6px; }
+</style></head>
+<body>
+<div id="bar">
+  <b>relgraph 概念图</b>
+  <span><label>搜索 </label><input id="q" placeholder="概念名,回车定位"></span>
+  <span id="rels"></span>
+  <span><label>共现边最小PMI </label><input id="w" type="range" min="0" max="8" step="0.5" value="0"><span id="wv">0</span></span>
+  <span id="stat"></span>
+</div>
+<div id="wrap"><div id="net"></div>
+<div id="panel"><h3>证据</h3><p class="ev">点击图中的边, 在此查看证据句(每条边最多 3 条)</p></div>
+</div>
+<script>
+var DATA = __DATA__;
+var COLORS = {"共现":"#9e9e9e","分为":"#2e7d32","包括":"#1565c0","上位":"#6a1b9a","定义":"#00838f","别名":"#ef6c00","包含":"#795548"};
+var rels = [];
+DATA.edges.forEach(function(e){ if(rels.indexOf(e.relation)<0) rels.push(e.relation); });
+var active = new Set(rels);
+var relBox = document.getElementById('rels');
+rels.forEach(function(r){
+  var c = document.createElement('span');
+  c.innerHTML = '<label><input type="checkbox" checked data-rel="'+r+'"> <span class="tag" style="background:'+(COLORS[r]||'#888')+'">'+r+'</span></label> ';
+  relBox.appendChild(c);
+});
+relBox.addEventListener('change', function(e){
+  var r = e.target.getAttribute('data-rel'); if(!r) return;
+  if(e.target.checked){ active.add(r); } else { active.delete(r); }
+  render();
+});
+var minPmi = 0;
+document.getElementById('w').addEventListener('input', function(e){
+  minPmi = +e.target.value; document.getElementById('wv').textContent = minPmi; render();
+});
+function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+var net = null, currentEdges = [];
+function render(){
+  var edges = DATA.edges.filter(function(e){
+    return active.has(e.relation) && (e.relation !== '共现' || (e.pmi||0) >= minPmi);
+  });
+  currentEdges = edges;
+  var ids = new Set();
+  edges.forEach(function(e){ ids.add(e.source); ids.add(e.target); });
+  var nodes = DATA.nodes.filter(function(n){ return ids.has(n.id); });
+  var vNodes = new vis.DataSet(nodes.map(function(n){
+    return {id:n.id, label:n.id, value:Math.log2((n.df||1)+1),
+            title:n.id + '\\n语料频次 ' + n.freq + ' · 出现句数 ' + n.df};
+  }));
+  var vEdges = new vis.DataSet(edges.map(function(e,i){
+    var typed = e.relation !== '共现';
+    return {id:i, from:e.source, to:e.target, value:typed?2:Math.max(0.3, e.pmi||0.3),
+            color:{color:COLORS[e.relation]||'#888'}, dashes:e.relation==='别名',
+            arrows: typed ? 'to' : '',
+            title: e.relation + (typed?'':' · PMI '+e.pmi) + ' · 证据 ' + e.cooc + ' 句'};
+  }));
+  document.getElementById('stat').textContent = nodes.length + ' 节点 / ' + edges.length + ' 边';
+  var container = document.getElementById('net');
+  var data = {nodes:vNodes, edges:vEdges};
+  if(net){ net.setData(data); return; }
+  net = new vis.Network(container, data, {
+    nodes:{shape:'dot', font:{size:16, face:'Microsoft YaHei'}, scaling:{min:10,max:44}},
+    edges:{smooth:{type:'continuous'}, scaling:{min:1,max:6}},
+    physics:{solver:'forceAtlas2Based', forceAtlas2Based:{springLength:110, gravitationalConstant:-60},
+             stabilization:{iterations:200}}
+  });
+  net.on('click', function(p){
+    if(p.edges.length){ showEvidence(currentEdges[p.edges[0]]); }
+  });
+}
+function showEvidence(e){
+  var p = document.getElementById('panel');
+  var h = '<h3>' + esc(e.source) + ' — <span class="tag" style="background:' +
+          (COLORS[e.relation]||'#888') + '">' + esc(e.relation) + '</span> → ' + esc(e.target) + '</h3>';
+  h += '<p>' + (e.relation==='共现' ? ('PMI ' + e.pmi + ' · Dice ' + e.dice + ' · ') : '') +
+       '证据 ' + e.cooc + ' 句</p>';
+  (e.evidence||[]).forEach(function(s){ h += '<div class="ev">' + esc(s) + '</div>'; });
+  p.innerHTML = h;
+}
+document.getElementById('q').addEventListener('keydown', function(e){
+  if(e.key !== 'Enter' || !net) return;
+  var q = e.target.value.trim(); if(!q) return;
+  var ids = net.body.data.nodes.getIds({filter:function(n){ return n.label.indexOf(q) >= 0; }});
+  if(ids.length){ net.focus(ids[0], {scale:1.3, animation:true}); net.selectNodes(ids); }
+});
+render();
+</script>
+</body></html>
+"""
+
+
+def render_html(path, nodes, edges, title="relgraph 概念图"):
+    data = {"nodes": nodes, "edges": edges}
+    js = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
+    html = TEMPLATE.replace("__DATA__", js).replace("__TITLE__", title)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(html)

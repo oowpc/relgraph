@@ -1,26 +1,43 @@
-# -*- coding: utf-8 -*-
-"""交互式概念图 HTML 生成(vis-network, 点击边查看证据句)。"""
+﻿# -*- coding: utf-8 -*-
+"""交互式概念图 HTML 生成(vis-network, 点击边查看证据句)。
+
+输出为无 doctype 的页面片段(本地浏览器直接打开可正常渲染),
+同时满足 Artifact 发布的页面契约(单浅色主题、色值全部显式给出)。
+"""
 import json
 
-TEMPLATE = """<!doctype html>
-<html lang="zh"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>__TITLE__</title>
+TEMPLATE = """<title>__TITLE__</title>
+<meta name="claude:viewport-fit-sides" content="cover">
 <script src="https://cdn.jsdelivr.net/npm/vis-network@9.1.9/dist/vis-network.min.js"></script>
 <style>
-body { margin:0; font-family:"Microsoft YaHei",system-ui,sans-serif; color:#222; }
-#bar { padding:8px 12px; border-bottom:1px solid #ddd; display:flex; gap:18px;
-       flex-wrap:wrap; align-items:center; font-size:14px; }
-#wrap { display:flex; height:calc(100vh - 47px); }
-#net { flex:1; min-width:0; }
-#panel { width:360px; border-left:1px solid #ddd; padding:12px; overflow:auto; font-size:13px; }
-#panel h3 { margin:4px 0 8px; font-size:15px; line-height:1.5; }
-.ev { background:#f6f6f6; border-radius:6px; padding:8px 10px; margin:6px 0; line-height:1.7; }
-.tag { padding:1px 7px; border-radius:4px; color:#fff; font-size:12px; }
-label { color:#666; } input[type=checkbox]{ margin-right:2px; }
-#q { padding:2px 6px; }
-</style></head>
-<body>
+/* 布局: 顶栏 + 主区(画布+证据侧栏), 手机宽度上下堆叠; 单一浅色主题为刻意选择 */
+:root {
+  --bg: #ffffff; --fg: #222222; --muted: #666666; --bd: #dddddd; --ev: #f6f6f6;
+}
+html, body { height: 100%; }
+body { margin: 0; background: var(--bg); color: var(--fg);
+       font-family: "Microsoft YaHei", system-ui, sans-serif;
+       display: flex; flex-direction: column; }
+#bar { padding: 8px max(16px, env(safe-area-inset-right, 0px)) 8px max(16px, env(safe-area-inset-left, 0px));
+       border-bottom: 1px solid var(--bd); display: flex; gap: 18px; flex-wrap: wrap;
+       align-items: center; font-size: 14px; flex: none; }
+#wrap { flex: 1; min-height: 0; display: flex; }
+#net { flex: 1; min-width: 0; }
+#panel { width: 360px; flex: none; border-left: 1px solid var(--bd);
+         padding: 12px max(16px, env(safe-area-inset-right, 0px)) 12px 12px;
+         overflow: auto; font-size: 13px; }
+#panel h3 { margin: 4px 0 8px; font-size: 15px; line-height: 1.5; }
+.ev { background: var(--ev); border-radius: 6px; padding: 8px 10px; margin: 6px 0; line-height: 1.7; }
+.tag { padding: 1px 7px; border-radius: 4px; color: #fff; font-size: 12px; }
+label { color: var(--muted); }
+input[type=checkbox] { margin-right: 2px; }
+#q { padding: 2px 6px; }
+@media (max-width: 640px) {
+  #wrap { flex-direction: column; }
+  #net { flex: 1 1 60%; }
+  #panel { width: auto; flex: 1 1 40%; border-left: none; border-top: 1px solid var(--bd); }
+}
+</style>
 <div id="bar">
   <b>relgraph 概念图</b>
   <span><label>搜索 </label><input id="q" placeholder="概念名,回车定位"></span>
@@ -34,13 +51,14 @@ label { color:#666; } input[type=checkbox]{ margin-right:2px; }
 <script>
 var DATA = __DATA__;
 var COLORS = {"共现":"#9e9e9e","分为":"#2e7d32","包括":"#1565c0","上位":"#6a1b9a","定义":"#00838f","别名":"#ef6c00","包含":"#795548"};
+var VERB_COLOR = "#546e7a";   /* 触发词抽出的动词关系边统一着色 */
 var rels = [];
 DATA.edges.forEach(function(e){ if(rels.indexOf(e.relation)<0) rels.push(e.relation); });
 var active = new Set(rels);
 var relBox = document.getElementById('rels');
 rels.forEach(function(r){
   var c = document.createElement('span');
-  c.innerHTML = '<label><input type="checkbox" checked data-rel="'+r+'"> <span class="tag" style="background:'+(COLORS[r]||'#888')+'">'+r+'</span></label> ';
+  c.innerHTML = '<label><input type="checkbox" checked data-rel="'+r+'"> <span class="tag" style="background:'+(COLORS[r]||VERB_COLOR)+'">'+r+'</span></label> ';
   relBox.appendChild(c);
 });
 relBox.addEventListener('change', function(e){
@@ -69,7 +87,7 @@ function render(){
   var vEdges = new vis.DataSet(edges.map(function(e,i){
     var typed = e.relation !== '共现';
     return {id:i, from:e.source, to:e.target, value:typed?2:Math.max(0.3, e.pmi||0.3),
-            color:{color:COLORS[e.relation]||'#888'}, dashes:e.relation==='别名',
+            color:{color:COLORS[e.relation]||VERB_COLOR}, dashes:e.relation==='别名',
             arrows: typed ? 'to' : '',
             title: e.relation + (typed?'':' · PMI '+e.pmi) + ' · 证据 ' + e.cooc + ' 句'};
   }));
@@ -90,7 +108,7 @@ function render(){
 function showEvidence(e){
   var p = document.getElementById('panel');
   var h = '<h3>' + esc(e.source) + ' — <span class="tag" style="background:' +
-          (COLORS[e.relation]||'#888') + '">' + esc(e.relation) + '</span> → ' + esc(e.target) + '</h3>';
+          (COLORS[e.relation]||VERB_COLOR) + '">' + esc(e.relation) + '</span> → ' + esc(e.target) + '</h3>';
   h += '<p>' + (e.relation==='共现' ? ('PMI ' + e.pmi + ' · Dice ' + e.dice + ' · ') : '') +
        '证据 ' + e.cooc + ' 句</p>';
   (e.evidence||[]).forEach(function(s){ h += '<div class="ev">' + esc(s) + '</div>'; });
@@ -104,7 +122,6 @@ document.getElementById('q').addEventListener('keydown', function(e){
 });
 render();
 </script>
-</body></html>
 """
 
 

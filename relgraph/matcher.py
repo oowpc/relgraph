@@ -29,6 +29,34 @@ class Matcher:
                     found.add(w)
         return found
 
+    def find_spans(self, sentence):
+        """带位置的命中: 返回 [(start, end, concept)]。
+        同起点取最长; 丢弃被更长 span 完全包含的嵌套命中
+        (共现统计用 find() 需要嵌套, 而空档/触发词分析需要干净的位置序列)。"""
+        spans = []
+        cs, fc = self.concepts, self.first_chars
+        L = len(sentence)
+        for i in range(L):
+            if sentence[i] not in fc:
+                continue
+            hi = min(L, i + self.max_len)
+            for j in range(i + self.min_len, hi + 1):
+                w = sentence[i:j]
+                if w in cs:
+                    spans.append((i, j, w))
+        bystart = {}
+        for s, e, w in spans:
+            if s not in bystart or e - s > bystart[s][1] - bystart[s][0]:
+                bystart[s] = (s, e, w)
+        spans = sorted(bystart.values())
+        kept = []
+        for s, e, w in spans:
+            contained = any((s2, e2) != (s, e) and s2 <= s and e <= e2
+                            for s2, e2, _ in spans)
+            if not contained:
+                kept.append((s, e, w))
+        return kept
+
 
 def load_sentences(corpus, exts=("md", "txt")):
     """读入语料并切句, 返回句子列表(物化, 供共现/模式两遍扫描复用)。"""

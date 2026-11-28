@@ -29,6 +29,12 @@ def main(argv=None):
                     help="单句概念数上限, 超出视为清单句不计共现对(默认 20)")
     ap.add_argument("--top-edges", type=int, default=400, help="可视化最大边数(默认 400)")
     ap.add_argument("--title", default="relgraph 概念图", help="图标题")
+    ap.add_argument("--discover-patterns", action="store_true",
+                    help="模式自举: 挖候选触发词表后退出(不出图)")
+    ap.add_argument("--triggers", default="",
+                    help="审定的触发词表(一行一词); 提供后按触发词抽动词关系边")
+    ap.add_argument("--min-pairs", type=int, default=10, help="挖掘: 触发词最少连接的概念对数(默认 10)")
+    ap.add_argument("--min-count", type=int, default=10, help="挖掘: 触发词最少出现次数(默认 10)")
     ap.add_argument("--version", action="version", version="relgraph " + __version__)
     args = ap.parse_args(argv)
 
@@ -38,6 +44,20 @@ def main(argv=None):
     sentences = load_sentences(args.corpus, tuple(e.strip() for e in args.exts.split(",")))
     matcher = Matcher(concepts)
 
+    # 模式自举: 挖触发词候选后退出
+    if args.discover_patterns:
+        from .patterns import mine_triggers
+        rows = mine_triggers(sentences, matcher, args.min_pairs, args.min_count)
+        os.makedirs(args.out, exist_ok=True)
+        p = os.path.join(args.out, "triggers_candidates.txt")
+        with open(p, "w", encoding="utf-8") as f:
+            f.write("触发词\t概念对数\t总次数\t例\n")
+            for g, np_, nc, (l, r, ex) in rows:
+                f.write("%s\t%d\t%d\t%s【%s】%s\n" % (g, np_, nc, l, g, r))
+        print("候选触发词: %d 个 -> %s" % (len(rows), p))
+        print("人工审一遍(删噪声行), 再用 --triggers 重跑抽边")
+        return
+
     # ① 共现边(嵌套概念对自动归为"包含"边)
     df, cooc, evidence, n_sent = count_cooccurrence(
         sentences, matcher, max_sent_concepts=args.max_sent_concepts)
@@ -46,8 +66,14 @@ def main(argv=None):
         e["evidence"] = evidence.get(tuple(sorted((e["source"], e["target"]))), [])
     print("共现边: %d, 包含边: %d (概念命中 %d 个)" % (len(cooc_edges), len(contain_edges), len(df)))
 
-    # ② Hearst 类型化边
+    # ② Hearst 类型化边 (+ 审定触发词抽动词关系边)
     typed_edges = extract_all(sentences, matcher)
+    if args.triggers:
+        from .patterns import extract_trigger_edges, load_triggers
+        trigs = load_triggers(args.triggers)
+        trig_edges = extract_trigger_edges(sentences, matcher, trigs)
+        typed_edges += trig_edges
+        print("触发词关系边: %d (触发词 %d 个)" % (len(trig_edges), len(trigs)))
     from collections import Counter
     by_rel = Counter(e["relation"] for e in typed_edges)
     print("类型化边: %d (%s)" % (len(typed_edges),

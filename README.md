@@ -42,6 +42,22 @@ relgraph --concepts path\to\candidates.txt --corpus path\to\bundles --out out_gr
 | `--max-sent-concepts` | 20 | 单句概念数上限（防爆组合） |
 | `--top-edges` | 400 | 可视化最大边数 |
 
+## 模式自举：触发词不用提前知道
+
+Hearst 模式的触发词（分为/包括/…）可以从数据里自动挖出来：概念对之间的"空档文本"
+按**连接的不同的概念对数**排序，再经嵌套 span 修复和词性过滤（只留动词/介词），
+高频候选就是天然的触发词。流程：
+
+```bash
+# ① 挖候选触发词
+relgraph --concepts candidates.txt --corpus bundles --out out_graph --discover-patterns
+# ② 人工审 out_graph\triggers_candidates.txt, 删掉噪声行
+# ③ 用审定的触发表重跑: 空档恰等于触发词的概念对 -> 动词关系边(关系名=触发词)
+relgraph --concepts candidates.txt --corpus bundles --out out_graph --triggers triggers.txt
+```
+
+挖到触发词的同时就得到了关系边——如 `特困人员 —申请→ 救助供养`、`低收入人口 —纳入→ 监测范围`。
+
 ## 产出
 
 | 文件 | 内容 |

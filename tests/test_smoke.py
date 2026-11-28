@@ -63,6 +63,22 @@ class SmokeTest(unittest.TestCase):
             self.assertTrue(t["evidence"])
             self.assertGreater(t["cooc"], 0)
 
+    def test_trigger_mining_and_extraction(self):
+        from relgraph.patterns import extract_trigger_edges, mine_triggers
+        rows = mine_triggers(self.sents, self.matcher, min_pairs=1, min_count=5)
+        mined = {r[0] for r in rows}
+        self.assertIn("申请", mined)          # 触发词从数据里自动挖出
+        edges = extract_trigger_edges(self.sents, self.matcher, ["申请"])
+        rels = {(e["source"], e["target"], e["relation"]) for e in edges}
+        self.assertIn(("特困人员", "救助供养", "申请"), rels)   # 触发词即关系名
+
+    def test_find_spans_drops_nested(self):
+        spans = self.matcher.find_spans("特困人员救助供养分为集中供养。")
+        words = [w for _, _, w in spans]
+        self.assertIn("特困人员救助供养", words)
+        self.assertNotIn("人员", words)       # 嵌套碎片被丢弃
+        self.assertNotIn("救助供养", words)   # 被包含于特困人员救助供养
+
 
 if __name__ == "__main__":
     unittest.main()

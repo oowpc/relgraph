@@ -41,7 +41,8 @@ def main(argv=None):
     concepts = load_concepts(args.concepts)
     print("概念: %d 个" % len(concepts))
 
-    sentences = load_sentences(args.corpus, tuple(e.strip() for e in args.exts.split(",")))
+    exts = tuple(e.strip() for e in args.exts.split(","))
+    sentences = load_sentences(args.corpus, exts)
     matcher = Matcher(concepts)
 
     # 模式自举: 挖触发词候选后退出
@@ -79,7 +80,13 @@ def main(argv=None):
     print("类型化边: %d (%s)" % (len(typed_edges),
           ", ".join("%s:%d" % kv for kv in by_rel.most_common())))
 
-    # ③ 图组装: 类型化边全保留, 包含边取 top 150, 共现边补足 --top-edges
+    # ③ 概念属性抽取(键值对挂在概念节点上)
+    from .attrs import extract_attributes
+    attrs = extract_attributes(args.corpus, matcher, exts)
+    n_attr = sum(len(v) for v in attrs.values())
+    print("属性: %d 条, 覆盖概念 %d 个" % (n_attr, len(attrs)))
+
+    # ④ 图组装: 类型化边全保留, 包含边取 top 150, 共现边补足 --top-edges
     typed_edges.sort(key=lambda e: -e["cooc"])
     viz_edges = (typed_edges + contain_edges[:150]
                  + cooc_edges[:args.top_edges])
@@ -90,14 +97,25 @@ def main(argv=None):
                 nodes[w] = {"id": w, "freq": concepts.get(w, 0), "df": df.get(w, 0)}
     node_list = sorted(nodes.values(), key=lambda n: -n["df"])
 
+    # 可视化节点附带的属性(每概念最多 12 条)
+    viz_attrs = {}
+    for n in node_list:
+        rows = attrs.get(n["id"])
+        if rows:
+            viz_attrs[n["id"]] = [{"k": r["attr"], "v": r["value"], "n": r["freq"]}
+                                  for r in rows[:12]]
+
     os.makedirs(args.out, exist_ok=True)
     p1 = os.path.join(args.out, "edges.json")
     with open(p1, "w", encoding="utf-8") as f:
         json.dump({"typed": typed_edges, "contain": contain_edges,
                    "cooccur": cooc_edges}, f, ensure_ascii=False, indent=1)
+    p3 = os.path.join(args.out, "attributes.json")
+    with open(p3, "w", encoding="utf-8") as f:
+        json.dump(attrs, f, ensure_ascii=False, indent=1)
     p2 = os.path.join(args.out, "graph.html")
-    render_html(p2, node_list, viz_edges, args.title)
-    print("产出:\n  %s\n  %s" % (p1, p2))
+    render_html(p2, node_list, viz_edges, args.title, viz_attrs)
+    print("产出:\n  %s\n  %s\n  %s" % (p1, p3, p2))
     print("图规模: %d 节点 / %d 边(可视化), 完整边见 edges.json" % (len(node_list), len(viz_edges)))
 
 

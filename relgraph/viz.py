@@ -46,7 +46,7 @@ input[type=checkbox] { margin-right: 2px; }
   <span id="stat"></span>
 </div>
 <div id="wrap"><div id="net"></div>
-<div id="panel"><h3>证据</h3><p class="ev">点击图中的边, 在此查看证据句(每条边最多 3 条)</p></div>
+<div id="panel"><h3>证据 / 属性</h3><p class="ev">点击节点看属性, 点击边看证据句(每条边最多 3 条)</p></div>
 </div>
 <script>
 var DATA = __DATA__;
@@ -103,8 +103,18 @@ function render(){
   });
   net.on('click', function(p){
     if(p.edges.length){ showEvidence(currentEdges[p.edges[0]]); }
+    else if(p.nodes.length){ showAttrs(p.nodes[0]); }
   });
 }
+function showAttrs(id){
+  var rows = (DATA.attrs||{})[id] || [];
+  var h = '<h3>' + esc(id) + '</h3>';
+  if(!rows.length){ h += '<p class="ev">未抽取到属性(该概念可能只在关系里出现)</p>'; }
+  rows.forEach(function(a){
+    h += '<div class="ev"><b>' + esc(a.k) + '</b>：' + esc(a.v) +
+         (a.n > 1 ? ' <span style="color:#888">×' + a.n + '</span>' : '') + '</div>';
+  });
+  document.getElementById('panel').innerHTML = h;
 function showEvidence(e){
   var p = document.getElementById('panel');
   var h = '<h3>' + esc(e.source) + ' — <span class="tag" style="background:' +
@@ -125,8 +135,8 @@ render();
 """
 
 
-def render_html(path, nodes, edges, title="relgraph 概念图"):
-    data = {"nodes": nodes, "edges": edges}
+def render_html(path, nodes, edges, title="relgraph 概念图", attrs=None):
+    data = {"nodes": nodes, "edges": edges, "attrs": attrs or {}}
     js = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
     html = TEMPLATE.replace("__DATA__", js).replace("__TITLE__", title)
     with open(path, "w", encoding="utf-8") as f:

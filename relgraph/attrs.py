@@ -18,6 +18,15 @@ from .textutil import iter_files, read_text
 KEY_FULL = re.compile(r"[一-鿿][一-鿿A-Za-z]{1,11}")   # 属性名: 汉字开头, 2~12 字
 KV_BAD_VALUE = re.compile(r"^[\d\s.%％-]+$")           # 纯数字/符号的值不要
 
+# ⑤ 数量谓词: "小明16岁了"/"小明今年身高170厘米" —— 无动词标记的数量直陈
+# 属性名可显式出现(身高), 缺省时由单位映射(岁→年龄, 元→金额...)
+NUM_UNIT = re.compile(r"(?:今年|已经|已|刚|快|满|仅|约)?([一-鿿]{2,4}?)?"
+                      r"([0-9]+(?:\.[0-9]+)?|[一二三四五六七八九十两]+)"
+                      r"(周岁|厘米|平方米|公里|公斤|万元|个月|小时|岁|元|米|斤|分|年|天)")
+UNIT_ATTR = {"岁": "年龄", "厘米": "身高", "米": "长度", "公斤": "体重", "斤": "重量",
+             "万元": "金额", "元": "金额", "分": "得分", "年": "年限",
+             "个月": "时长", "天": "时长", "小时": "时长", "平方米": "面积", "公里": "距离"}
+
 
 def _is_key(k):
     return bool(KEY_FULL.fullmatch(k))
@@ -83,22 +92,30 @@ def extract_attributes(corpus, matcher, exts=("md", "txt"), evidence_cap=2):
             if kv:
                 put(doc_concept, kv[0], kv[1], doc_name)
 
-            # ②③④ 句内模式: 用 find_spans(嵌套已剔除), 位置精准
+            # ②③④⑤ 句内模式: 用 find_spans(嵌套已剔除), 位置精准
             for s, e, c in matcher.find_spans(line):
                 rest = line[e:]
+                ev = line.strip()[:80]
                 # ② C的A是/为/分为/作为V (复合终止词优先匹配, 避免"形式分为…"的属性名残留"分")
-                m = re.match(r"的?([一-鿿]{2,8}?)(?:分为|称为|作为|是|为|：|:)([^。；，]{2,80})", rest)
-                if m and not rest.startswith("是指") and "？" not in m.group(2) and "?" not in m.group(2):
-                    put(c, m.group(1), m.group(2), line.strip()[:80])
+                m2 = re.match(r"的?([一-鿿]{2,8}?)(?:分为|称为|作为|是|为|：|:)([^。；，]{2,80})", rest)
+                if m2 and not rest.startswith("是指") and "？" not in m2.group(2) and "?" not in m2.group(2):
+                    put(c, m2.group(1), m2.group(2), ev)
+                else:
+                    # ④ 数值型: C(的A)? (为|是|不低于|...) V+单位 (与②互斥, 防重复计数)
+                    m4 = re.match(r"(?:的([一-鿿]{2,6}))?(?:为|是|不低于|不高于|不超过|按照|按|达到)"
+                                  r"([^。；，]{0,40}?(?:元|％|%|倍|岁|个工作日|日|天))", rest)
+                    if m4:
+                        put(c, m4.group(1) or "数值", m4.group(2), ev)
                 # ③ C是指V
                 if rest.startswith("是指"):
                     v = re.split(r"[。；]", rest[len("是指"):])[0]
-                    put(c, "定义", v, line.strip()[:80])
-                # ④ 数值型: C(的A)? (为|是|不低于|...) V+单位
-                m = re.match(r"(?:的([一-鿿]{2,6}))?(?:为|是|不低于|不高于|不超过|按照|按|达到)"
-                             r"([^。；，]{0,40}?(?:元|％|%|倍|岁|个工作日|日|天))", rest)
-                if m:
-                    put(c, m.group(1) or "数值", m.group(2), line.strip()[:80])
+                    put(c, "定义", v, ev)
+                # ⑤ 数量谓词: C(今年)(身高)170厘米 -> 显式属性名或单位映射(岁→年龄...)
+                m5 = NUM_UNIT.match(rest)
+                if m5:
+                    unit = "岁" if m5.group(3) == "周岁" else m5.group(3)
+                    put(c, m5.group(1) or UNIT_ATTR.get(unit, "数值"),
+                        m5.group(2) + m5.group(3), ev)
 
     # 汇总: 每个 (概念, 槽位) 下按频次排值
     out = defaultdict(list)

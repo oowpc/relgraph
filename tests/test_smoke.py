@@ -15,7 +15,7 @@ CORPUS = ("特困人员救助供养分为集中供养和分散供养。" * 20
           + "特困人员、低保对象等困难群众纳入监测范围。" * 12)
 CONCEPTS = {"特困人员": 47, "特困人员救助供养": 20, "救助供养": 35, "集中供养": 20,
             "分散供养": 20, "申请": 15, "低保对象": 12, "困难群众": 12, "监测": 12,
-            "照料护理标准": 5}
+            "照料护理标准": 5, "小明": 3}
 
 
 class SmokeTest(unittest.TestCase):
@@ -88,7 +88,8 @@ class SmokeTest(unittest.TestCase):
                "供养标准：每人每月不低于1200元\n\n"
                "特困人员是指无劳动能力、无生活来源的老年人。\n"
                "特困人员的认定条件为无劳动能力、无生活来源、无法定赡养抚养义务人。\n"
-               "照料护理标准为当地最低工资的30%。\n")
+               "照料护理标准为当地最低工资的30%。\n"
+               "小明16岁了。小明今年身高170厘米。\n")
         with tempfile.TemporaryDirectory() as d:
             with open(os.path.join(d, "doc.md"), "w", encoding="utf-8") as f:
                 f.write(doc)
@@ -99,6 +100,8 @@ class SmokeTest(unittest.TestCase):
         self.assertTrue(any("无劳动能力" in v for v in aval("特困人员", "认定条件")))  # ② C的A为V
         self.assertTrue(any("30%" in v for v in aval("照料护理标准", "数值")))         # ④ 数值
         self.assertTrue(any("本市户籍" in v for v in aval("特困人员", "受理条件")))    # ① 文档KV归属
+        self.assertTrue(any("16岁" in v for v in aval("小明", "年龄")))               # ⑤ 数量谓词
+        self.assertTrue(any("170厘米" in v for v in aval("小明", "身高")))            # ⑤ 显式属性名
 
 
 if __name__ == "__main__":

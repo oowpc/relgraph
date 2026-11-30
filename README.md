@@ -4,6 +4,9 @@
 自动发现概念间关系并连成可交互的概念图。**每条边都挂证据句，可回溯到原文**。
 纯标准库实现，零第三方依赖。
 
+> KEOL（genuineknowledge/KEOL）把本仓作为 vendored 依赖收编于 `keol/extract/relgraph/`，
+> 本仓为真源，收编版定期同步。
+
 ## 原理
 
 ```

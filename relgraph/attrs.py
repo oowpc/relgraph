@@ -55,7 +55,20 @@ def _norm_value(v, cap=120):
 
 
 def extract_attributes(corpus, matcher, exts=("md", "txt"), evidence_cap=2):
-    """全语料属性抽取。返回 {concept: [ {attr, value, freq, evidence}, ... ]}"""
+    """读目录/文件语料做全语料属性抽取。返回 {concept: [ {attr, value, freq, evidence}, ... ]}"""
+    docs = []
+    for path in iter_files(corpus, exts):
+        text = read_text(path)
+        if text:
+            docs.append((path.split("\\")[-1].split("/")[-1], text))
+    return extract_attributes_from_docs(docs, matcher, evidence_cap=evidence_cap)
+
+
+def extract_attributes_from_docs(docs, matcher, evidence_cap=2):
+    """对内存中的文档序列做属性抽取(不写盘);docs 是 (文档名, 文本) 对。
+
+    返回 {concept: [ {attr, value, freq, evidence}, ... ]}。
+    """
     store = defaultdict(Counter)      # (concept, attr) -> Counter(值)
     evid = defaultdict(list)          # (concept, attr, value) -> [证据]
 
@@ -68,11 +81,7 @@ def extract_attributes(corpus, matcher, exts=("md", "txt"), evidence_cap=2):
         if len(evid[key3]) < evidence_cap:
             evid[key3].append(ev)
 
-    for path in iter_files(corpus, exts):
-        text = read_text(path)
-        if not text:
-            continue
-        doc_name = path.split("\\")[-1].split("/")[-1]
+    for doc_name, text in docs:
         lines = [l for l in text.splitlines() if l.strip()]
 
         # 文档主题概念 = 文档内出现次数最多的概念(用于 ① 的归属)

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "relgraph"
-version = "0.3.1"
+version = "0.3.2"
 description = "概念关系发现与概念图构建: 共现统计 + Hearst 模式, 边带证据句可回溯"
 requires-python = ">=3.9"
 readme = "README.md"

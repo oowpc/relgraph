@@ -1,0 +1,77 @@
+{
+  "baseline": {
+    "candidates": 8920,
+    "covered": 2259,
+    "metrics": {
+      "tp": 2185,
+      "fp": 3819,
+      "fn": 17607,
+      "precision": 0.3639240506329114,
+      "recall": 0.11039814066289409,
+      "f1": 0.1694061094743371
+    },
+    "threshold": 0.07437884830942929,
+    "recovered": 0,
+    "lost": 0
+  },
+  "nested": {
+    "candidates": 15322,
+    "covered": 2326,
+    "metrics": {
+      "tp": 2174,
+      "fp": 3744,
+      "fn": 17618,
+      "precision": 0.36735383575532277,
+      "recall": 0.10984236054971706,
+      "f1": 0.1691170750680669
+    },
+    "threshold": 0.08143698920716988,
+    "recovered": 16,
+    "lost": 27
+  },
+  "semantic": {
+    "candidates": 8920,
+    "covered": 2259,
+    "metrics": {
+      "tp": 2206,
+      "fp": 3902,
+      "fn": 17586,
+      "precision": 0.3611656843483955,
+      "recall": 0.1114591754244139,
+      "f1": 0.17034749034749036
+    },
+    "threshold": 0.062114798181099,
+    "recovered": 28,
+    "lost": 7
+  },
+  "types": {
+    "candidates": 9255,
+    "covered": 2310,
+    "metrics": {
+      "tp": 2190,
+      "fp": 3674,
+      "fn": 17602,
+      "precision": 0.3734652114597544,
+      "recall": 0.11065076798706548,
+      "f1": 0.1707202993451824
+    },
+    "threshold": 0.088258943462667,
+    "recovered": 73,
+    "lost": 68
+  },
+  "combined": {
+    "candidates": 15802,
+    "covered": 2371,
+    "metrics": {
+      "tp": 2201,
+      "fp": 3603,
+      "fn": 17591,
+      "precision": 0.37922122674017916,
+      "recall": 0.11120654810024252,
+      "f1": 0.17197999687451165
+    },
+    "threshold": 0.09008732213436509,
+    "recovered": 99,
+    "lost": 83
+  }
+}

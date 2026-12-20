@@ -1,0 +1,14 @@
+{
+  "typed": [
+    {"source": "社会救助", "relation": "包括", "target": "临时救助"},
+    {"source": "社会救助", "relation": "包括", "target": "医疗救助"},
+    {"source": "医疗保障", "relation": "包括", "target": "医疗保险"},
+    {"source": "医疗保障", "relation": "包括", "target": "医疗服务"}
+  ],
+  "cooccur": [
+    {"source": "临时救助", "relation": "共现", "target": "医疗救助"},
+    {"source": "医疗救助", "relation": "共现", "target": "医疗保障"},
+    {"source": "医疗保险", "relation": "共现", "target": "医疗服务"}
+  ],
+  "contain": []
+}

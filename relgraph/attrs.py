@@ -1,137 +1,157 @@
-# -*- coding: utf-8 -*-
-"""概念属性抽取: 属性是挂在单个概念节点上的键值对(与概念间的关系边互补)。
-
-四个来源:
-  ① 文档内 key:value 行 / markdown 表格行 —— 归属该文档的主题概念(办事指南类文档是富矿)
-  ② C的A是/为/：V                          —— 句内显式属性
-  ③ C是指V                                 —— 定义属性
-  ④ C(的A)为/是/不低于/不超过/按 V+单位      —— 数值型属性(元/%/倍/岁/天)
-
-输出结构: {概念: [{"attr": 槽位, "value": 值, "freq": 次数, "evidence": [...]}]}
-"""
+"""从键值行、双列表格和概念后的显式谓词抽取属性。"""
 import re
 from collections import Counter, defaultdict
+from pathlib import Path
 
-from .textutil import iter_files, read_text
+from .textutil import iter_files, read_text, split_sentences
 
-# ① key:value 行 / 表格行
-KEY_FULL = re.compile(r"[一-鿿][一-鿿A-Za-z]{1,11}")   # 属性名: 汉字开头, 2~12 字
-KV_BAD_VALUE = re.compile(r"^[\d\s.%％-]+$")           # 纯数字/符号的值不要
-
-# ⑤ 数量谓词: "小明16岁了"/"小明今年身高170厘米" —— 无动词标记的数量直陈
-# 属性名可显式出现(身高), 缺省时由单位映射(岁→年龄, 元→金额...)
-NUM_UNIT = re.compile(r"(?:今年|已经|已|刚|快|满|仅|约)?([一-鿿]{2,4}?)?"
-                      r"([0-9]+(?:\.[0-9]+)?|[一二三四五六七八九十两]+)"
-                      r"(周岁|厘米|平方米|公里|公斤|万元|个月|小时|岁|元|米|斤|分|年|天)")
-UNIT_ATTR = {"岁": "年龄", "厘米": "身高", "米": "长度", "公斤": "体重", "斤": "重量",
-             "万元": "金额", "元": "金额", "分": "得分", "年": "年限",
-             "个月": "时长", "天": "时长", "小时": "时长", "平方米": "面积", "公里": "距离"}
+# 只有隐式数量需要识别单位。词法表不再把厘米、公斤等映射成人体属性。
+_NUMBER = r"[+−-]?(?:\d+(?:,\d{3})*(?:\.\d+)?|\.\d+|[零〇一二三四五六七八九十百千万亿两]+)"
+_UNIT = (r"(?:周岁|岁|厘米|平方米|公里|米|公斤|斤|万元|元|分|倍|年|个月|个工作日|天|日|小时"
+         r"|[%％‰℃°]|[A-Za-zµμΩ°]+(?:[/·][A-Za-zµμΩ]+)*[²³]?)")
+_MEASURE = re.compile(rf"({_NUMBER})\s*({_UNIT})(?:了)?$")
+_PREDICATE = re.compile(r"分为|称为|作为|不低于|不高于|不超过|达到|^按照|为|是|^按|：|:")
+_TABLE_SEPARATOR = re.compile(r":?-+:?")
+_COLON = re.compile(r"[:：]")
 
 
-def _is_key(k):
-    return bool(KEY_FULL.fullmatch(k))
-
-
-def _kv_from_line(line):
-    """从一行提取 (key, value): 支持 K：V、| K | V |、**K**：V。失败返回 None。"""
-    s = line.strip().replace("**", "").replace("__", "")
-    if not s:
-        return None
-    if s.startswith("|") and s.endswith("|"):           # markdown 表格行
-        cells = [c.strip() for c in s.strip("|").split("|")]
-        cells = [c for c in cells if c]
-        if len(cells) >= 2 and _is_key(cells[0]) and not _is_key(cells[1]):
-            return cells[0], cells[1]
-        return None
-    m = re.match(r"^[【\[]?([^\s：:]{2,12}?)[】\]]?\s*[：:]\s*(.{2,150}?)\s*$", s)
-    if m and _is_key(m.group(1)) and not KV_BAD_VALUE.match(m.group(2)):
-        return m.group(1), m.group(2)
+def _key(text):
+    key = text.strip().strip("【】[]").strip()
+    if key and key[0].isalpha() and all(c.isalnum() or c in " _-/" for c in key):
+        return key
     return None
 
 
-def _norm_value(v, cap=120):
-    v = re.sub(r"\s+", " ", v).strip(" ，。；：、\"'“”")
-    return v[:cap]
+def _cells(line):
+    if "|" not in line:
+        return None
+    parts = line.strip().removeprefix("|").removesuffix("|").split("|")
+    if len(parts) == 2:
+        return [part.strip() for part in parts]
+    return None
+
+
+def _kv_from_line(line):
+    """保留单字、纯数字和文本值。表头由调用者根据下一行结构判断。"""
+    cells = _cells(line)
+    if cells is None:
+        cells = _COLON.split(line, maxsplit=1)
+    if len(cells) == 2:
+        key = _key(cells[0])
+        if key and cells[1].strip() and not cells[1].startswith("//"):
+            return key, cells[1].strip()
+    return None
+
+
+def _inline(rest):
+    """同一个概念位置只采用一种解析。明确给出的名称优先于单位推断。"""
+    rest = rest.strip().rstrip("。；！").strip()
+    if not rest or "？" in rest or "?" in rest:
+        return None
+    if rest.startswith("是指"):
+        return "定义", rest[2:]
+    clause = re.split(r"，|,(?!\d{3}(?:\D|$))", rest, maxsplit=1)[0].strip()
+    clause = clause.removeprefix("的").strip()
+    match = _PREDICATE.search(clause)
+    if match:
+        name = clause[:match.start()].strip()
+        value = clause[match.end():].strip()
+        if not value:
+            return None
+        if name and not _key(name):
+            return None
+        if not name and not (_MEASURE.search(value) or re.fullmatch(_NUMBER, value)):
+            return None
+        if match[0] in {"不低于", "不高于", "不超过"}:
+            value = match[0] + value
+        return name or "数值", value
+
+    # 无系词的数量谓词。时间状语不属于属性名。
+    clause = re.sub(r"^(?:今年|去年|明年)", "", clause).strip()
+    quantity = _MEASURE.search(clause)
+    if not quantity:
+        return None
+    number, unit = quantity.groups()
+    key = clause[:quantity.start()].strip()
+    if key and not _key(key):
+        return None
+    if not key:
+        key = "年龄" if unit in {"岁", "周岁"} else "数值"
+    return key, number + unit
 
 
 def extract_attributes(corpus, matcher, exts=("md", "txt"), evidence_cap=2):
-    """读目录/文件语料做全语料属性抽取。返回 {concept: [ {attr, value, freq, evidence}, ... ]}"""
-    docs = []
-    for path in iter_files(corpus, exts):
-        text = read_text(path)
-        if text:
-            docs.append((path.split("\\")[-1].split("/")[-1], text))
+    """按文档处理文件，避免同时保留整个目录的文本。"""
+    docs = ((Path(path).name, read_text(path)) for path in iter_files(corpus, exts))
     return extract_attributes_from_docs(docs, matcher, evidence_cap=evidence_cap)
 
 
 def extract_attributes_from_docs(docs, matcher, evidence_cap=2):
-    """对内存中的文档序列做属性抽取(不写盘);docs 是 (文档名, 文本) 对。
+    """docs 为 (文档名, 文本) 迭代器。返回概念到属性记录列表的映射。"""
+    counts = Counter()
+    evidence = defaultdict(list)
 
-    返回 {concept: [ {attr, value, freq, evidence}, ... ]}。
-    """
-    store = defaultdict(Counter)      # (concept, attr) -> Counter(值)
-    evid = defaultdict(list)          # (concept, attr, value) -> [证据]
-
-    def put(c, a, v, ev):
-        v = _norm_value(v)
-        if len(v) < 2:
+    def put(concept, key, value, source):
+        value = " ".join(value.split()).strip(" ，。；：、\"'“”")
+        if not value:
             return
-        store[(c, a)][v] += 1
-        key3 = (c, a, v)
-        if len(evid[key3]) < evidence_cap:
-            evid[key3].append(ev)
+        triple = concept, key, value
+        counts[triple] += 1
+        samples = evidence[triple]
+        if len(samples) < evidence_cap and source not in samples:
+            samples.append(source)
 
     for doc_name, text in docs:
-        lines = [l for l in text.splitlines() if l.strip()]
-
-        # 文档主题概念 = 文档内出现次数最多的概念(用于 ① 的归属)
-        doc_counter = Counter()
-        line_concepts = []
-        for line in lines:
-            found = matcher.find(line)
-            line_concepts.append(found)
-            doc_counter.update(found)
-        if not doc_counter:
+        if not text:
             continue
-        doc_concept = doc_counter.most_common(1)[0][0]
-
-        for line, found in zip(lines, line_concepts):
-            # ① 文档内 key:value / 表格行 -> 文档主题概念
-            kv = _kv_from_line(line)
+        lines = text.splitlines()
+        coverage = Counter()
+        field_mentions = Counter()
+        unassigned = []
+        for i, raw in enumerate(lines):
+            line = raw.strip().replace("**", "").replace("__", "")
+            if not line:
+                continue
+            cells = _cells(line)
+            if cells and i + 1 < len(lines):
+                following = _cells(lines[i + 1])
+                if following and all(_TABLE_SEPARATOR.fullmatch(c) for c in following):
+                    continue
+            kv = _kv_from_line(line) if cells or not re.search(r"[。；！？].", line) else None
             if kv:
-                put(doc_concept, kv[0], kv[1], doc_name)
+                key, value = kv
+                # 有主键值行只解析一次。词典中的完整属性名优先于嵌套前缀。
+                spans = matcher.find_spans(key)
+                if not cells and spans and spans[0][0] == 0 and spans[0][1] < len(key):
+                    _, end, owner = spans[0]
+                    label = _key(key[end:].removeprefix("的"))
+                    if label:
+                        coverage[owner] += 1
+                        put(owner, label, value, line)
+                        continue
+                field_mentions.update({c for _, _, c in matcher.find_spans(value)})
+                unassigned.append(kv)
+                continue
 
-            # ②③④⑤ 句内模式: 用 find_spans(嵌套已剔除), 位置精准
-            for s, e, c in matcher.find_spans(line):
-                rest = line[e:]
-                ev = line.strip()[:80]
-                # ② C的A是/为/分为/作为V (复合终止词优先匹配, 避免"形式分为…"的属性名残留"分")
-                m2 = re.match(r"的?([一-鿿]{2,8}?)(?:分为|称为|作为|是|为|：|:)([^。；，]{2,80})", rest)
-                if m2 and not rest.startswith("是指") and "？" not in m2.group(2) and "?" not in m2.group(2):
-                    put(c, m2.group(1), m2.group(2), ev)
-                else:
-                    # ④ 数值型: C(的A)? (为|是|不低于|...) V+单位 (与②互斥, 防重复计数)
-                    m4 = re.match(r"(?:的([一-鿿]{2,6}))?(?:为|是|不低于|不高于|不超过|按照|按|达到)"
-                                  r"([^。；，]{0,40}?(?:元|％|%|倍|岁|个工作日|日|天))", rest)
-                    if m4:
-                        put(c, m4.group(1) or "数值", m4.group(2), ev)
-                # ③ C是指V
-                if rest.startswith("是指"):
-                    v = re.split(r"[。；]", rest[len("是指"):])[0]
-                    put(c, "定义", v, ev)
-                # ⑤ 数量谓词: C(今年)(身高)170厘米 -> 显式属性名或单位映射(岁→年龄...)
-                m5 = NUM_UNIT.match(rest)
-                if m5:
-                    unit = "岁" if m5.group(3) == "周岁" else m5.group(3)
-                    put(c, m5.group(1) or UNIT_ATTR.get(unit, "数值"),
-                        m5.group(2) + m5.group(3), ev)
+            mentions = set()
+            for sent in split_sentences(line):
+                spans = matcher.find_spans(sent)
+                mentions.update(c for _, _, c in spans)
+                for _, end, concept in spans:
+                    rest = sent[end:]
+                    attr = _inline(rest)
+                    if attr:
+                        put(concept, *attr, sent.strip())
+            coverage.update(mentions)
 
-    # 汇总: 每个 (概念, 槽位) 下按频次排值
-    out = defaultdict(list)
-    for (c, a), vals in store.items():
-        for v, n in vals.most_common():
-            out[c].append({"attr": a, "value": v, "freq": n,
-                           "evidence": evid[(c, a, v)]})
-    for c in out:
-        out[c].sort(key=lambda r: -r["freq"])
-    return dict(out)
+        # 仅在文档存在唯一覆盖行数最高的概念时，分配无主键值。
+        top = (coverage or field_mentions).most_common(2)
+        if top and (len(top) == 1 or top[0][1] > top[1][1]):
+            for key, value in unassigned:
+                put(top[0][0], key, value, doc_name)
+
+    result = defaultdict(list)
+    for (concept, key, value), freq in sorted(counts.items(), key=lambda item: (-item[1], item[0])):
+        result[concept].append(dict(attr=key, value=value, freq=freq,
+                                    evidence=evidence[concept, key, value]))
+    return dict(result)

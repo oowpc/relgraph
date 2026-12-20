@@ -1,0 +1,6 @@
+{"text":"甲城管理乙区","spo_list":[{"subject":"甲城","predicate":"管辖","object":"乙区","subject_type":"城市","object_type":"区县"}]}
+{"text":"乙区隶属甲城","spo_list":[{"subject":"甲城","predicate":"管辖","object":"乙区","subject_type":"城市","object_type":"区县"}]}
+{"text":"甲城邻近乙区","spo_list":[]}
+{"text":"丙城管理丁区","spo_list":[{"subject":"丙城","predicate":"管辖","object":"丁区","subject_type":"城市","object_type":"区县"}]}
+{"text":"丁区隶属丙城","spo_list":[{"subject":"丙城","predicate":"管辖","object":"丁区","subject_type":"城市","object_type":"区县"}]}
+{"text":"丙城邻近丁区","spo_list":[]}

@@ -1,0 +1,343 @@
+{
+  "documents": 3585,
+  "train_facts": 34213,
+  "gold": 7124,
+  "train_vocab": {
+    "dictionary": 21687,
+    "sentences": 5732,
+    "usable_seeds": 33918,
+    "in_dictionary": 3159,
+    "cooccurring": 1970,
+    "context_reachable": 371,
+    "pairs": {
+      "all_same_sentence": {
+        "tp": 1764,
+        "fp": 132510,
+        "fn": 5099,
+        "precision": 0.013137316233969347,
+        "recall": 0.2570304531545971,
+        "f1": 0.024996988741435626
+      },
+      "default_pmi": {
+        "tp": 20,
+        "fp": 3262,
+        "fn": 6843,
+        "precision": 0.006093845216331505,
+        "recall": 0.0029141774734081304,
+        "f1": 0.003942828979793002
+      }
+    },
+    "rules": {
+      "tp": 0,
+      "fp": 74,
+      "fn": 7124,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0
+    },
+    "gap_majority": {
+      "tp": 53,
+      "fp": 2420,
+      "fn": 7071,
+      "precision": 0.021431459765467044,
+      "recall": 0.0074396406513194836,
+      "f1": 0.01104511826612483
+    },
+    "variants": {
+      "rounds1_pairs2_confirm2": {
+        "patterns": [
+          6
+        ],
+        "pending": 1,
+        "learned": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 7124,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "combined": {
+          "tp": 0,
+          "fp": 74,
+          "fn": 7124,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        }
+      },
+      "rounds3_pairs2_confirm2": {
+        "patterns": [
+          6
+        ],
+        "pending": 1,
+        "learned": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 7124,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "combined": {
+          "tp": 0,
+          "fp": 74,
+          "fn": 7124,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        }
+      },
+      "rounds3_pairs1_confirm2": {
+        "patterns": [
+          780
+        ],
+        "pending": 77,
+        "learned": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 7124,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "combined": {
+          "tp": 0,
+          "fp": 74,
+          "fn": 7124,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        }
+      },
+      "rounds3_pairs2_confirm1": {
+        "patterns": [
+          6,
+          6
+        ],
+        "pending": 0,
+        "learned": {
+          "tp": 0,
+          "fp": 1,
+          "fn": 7124,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "combined": {
+          "tp": 0,
+          "fp": 75,
+          "fn": 7124,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        }
+      },
+      "rounds3_pairs1_confirm1": {
+        "patterns": [
+          780,
+          788,
+          788
+        ],
+        "pending": 0,
+        "learned": {
+          "tp": 4,
+          "fp": 74,
+          "fn": 7120,
+          "precision": 0.05128205128205128,
+          "recall": 0.0005614823133071309,
+          "f1": 0.0011108025548458762
+        },
+        "combined": {
+          "tp": 4,
+          "fp": 148,
+          "fn": 7120,
+          "precision": 0.02631578947368421,
+          "recall": 0.0005614823133071309,
+          "f1": 0.0010995052226498076
+        }
+      }
+    }
+  },
+  "oracle_vocab": {
+    "dictionary": 25304,
+    "sentences": 5732,
+    "usable_seeds": 33918,
+    "in_dictionary": 7064,
+    "cooccurring": 4719,
+    "context_reachable": 860,
+    "pairs": {
+      "all_same_sentence": {
+        "tp": 4497,
+        "fp": 177945,
+        "fn": 2366,
+        "precision": 0.02464892952280725,
+        "recall": 0.6552528048958182,
+        "f1": 0.04751063099231399
+      },
+      "default_pmi": {
+        "tp": 22,
+        "fp": 3499,
+        "fn": 6841,
+        "precision": 0.0062482249360976995,
+        "recall": 0.0032055952207489437,
+        "f1": 0.00423728813559322
+      }
+    },
+    "rules": {
+      "tp": 0,
+      "fp": 103,
+      "fn": 7124,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0
+    },
+    "gap_majority": {
+      "tp": 146,
+      "fp": 2842,
+      "fn": 6978,
+      "precision": 0.048862115127175365,
+      "recall": 0.020494104435710276,
+      "f1": 0.028876582278481014
+    },
+    "variants": {
+      "rounds1_pairs2_confirm2": {
+        "patterns": [
+          4
+        ],
+        "pending": 3,
+        "learned": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 7124,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "combined": {
+          "tp": 0,
+          "fp": 103,
+          "fn": 7124,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        }
+      },
+      "rounds3_pairs2_confirm2": {
+        "patterns": [
+          4
+        ],
+        "pending": 3,
+        "learned": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 7124,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "combined": {
+          "tp": 0,
+          "fp": 103,
+          "fn": 7124,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        }
+      },
+      "rounds3_pairs1_confirm2": {
+        "patterns": [
+          637
+        ],
+        "pending": 116,
+        "learned": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 7124,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "combined": {
+          "tp": 0,
+          "fp": 103,
+          "fn": 7124,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        }
+      },
+      "rounds3_pairs2_confirm1": {
+        "patterns": [
+          4,
+          4
+        ],
+        "pending": 0,
+        "learned": {
+          "tp": 1,
+          "fp": 2,
+          "fn": 7123,
+          "precision": 0.3333333333333333,
+          "recall": 0.00014037057832678272,
+          "f1": 0.0002806229830223095
+        },
+        "combined": {
+          "tp": 1,
+          "fp": 105,
+          "fn": 7123,
+          "precision": 0.009433962264150943,
+          "recall": 0.00014037057832678272,
+          "f1": 0.00027662517289073305
+        }
+      },
+      "rounds3_pairs1_confirm1": {
+        "patterns": [
+          637,
+          644,
+          644
+        ],
+        "pending": 0,
+        "learned": {
+          "tp": 6,
+          "fp": 111,
+          "fn": 7118,
+          "precision": 0.05128205128205128,
+          "recall": 0.0008422234699606962,
+          "f1": 0.0016572296644109929
+        },
+        "combined": {
+          "tp": 6,
+          "fp": 214,
+          "fn": 7118,
+          "precision": 0.02727272727272727,
+          "recall": 0.0008422234699606962,
+          "f1": 0.0016339869281045752
+        }
+      }
+    }
+  },
+  "profile": {
+    "chars": 304410,
+    "runs": [
+      {
+        "seconds": 4.198,
+        "peak_KiB": 116460
+      },
+      {
+        "seconds": 4.359,
+        "peak_KiB": 116320
+      },
+      {
+        "seconds": 5.006,
+        "peak_KiB": 116448
+      }
+    ],
+    "median_seconds": 4.359,
+    "chars_per_second": 69835,
+    "max_MiB": 113.73046875
+  },
+  "inputs": {
+    "train": "cfa38f1a74c7ad798485043cb11f9ba54a4fb4e013ae7771f0a3b8ab7809984d",
+    "dev": "3ae4dcf92a8741a16591537901860e7e54bc057447dd07712691401fa48b985a"
+  }
+}

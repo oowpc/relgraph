@@ -1,0 +1,51 @@
+{
+  "documents": 3585,
+  "dictionary": 21687,
+  "gold": 7124,
+  "sentence": {
+    "mention_pairs": 97754,
+    "eligible_pairs": 87857,
+    "reachable": 1814,
+    "eligible": 1812,
+    "metrics": {
+      "tp": 460,
+      "fp": 1240,
+      "fn": 6664,
+      "precision": 0.27058823529411763,
+      "recall": 0.06457046603032005,
+      "f1": 0.1042611060743427
+    },
+    "with_rules": {
+      "tp": 460,
+      "fp": 1314,
+      "fn": 6664,
+      "precision": 0.2593010146561443,
+      "recall": 0.06457046603032005,
+      "f1": 0.10339402112834345
+    },
+    "seconds": 2.321
+  },
+  "record": {
+    "mention_pairs": 161934,
+    "eligible_pairs": 144597,
+    "reachable": 3000,
+    "eligible": 2998,
+    "metrics": {
+      "tp": 785,
+      "fp": 1747,
+      "fn": 6339,
+      "precision": 0.3100315955766193,
+      "recall": 0.11019090398652442,
+      "f1": 0.16259320629660315
+    },
+    "with_rules": {
+      "tp": 785,
+      "fp": 1821,
+      "fn": 6339,
+      "precision": 0.3012279355333845,
+      "recall": 0.11019090398652442,
+      "f1": 0.16135662898252826
+    },
+    "seconds": 4.095
+  }
+}

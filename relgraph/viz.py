@@ -6,7 +6,8 @@
 """
 import json
 
-TEMPLATE = """<title>__TITLE__</title>
+TEMPLATE = """<meta charset="utf-8">
+<title>__TITLE__</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <script src="https://cdn.jsdelivr.net/npm/vis-network@9.1.9/dist/vis-network.min.js"></script>
 <style>
@@ -58,7 +59,7 @@ var active = new Set(rels);
 var relBox = document.getElementById('rels');
 rels.forEach(function(r){
   var c = document.createElement('span');
-  c.innerHTML = '<label><input type="checkbox" checked data-rel="'+r+'"> <span class="tag" style="background:'+(COLORS[r]||VERB_COLOR)+'">'+r+'</span></label> ';
+  c.innerHTML = '<label><input type="checkbox" checked data-rel="'+esc(r).replace(/"/g,'&quot;')+'"> <span class="tag" style="background:'+(COLORS[r]||VERB_COLOR)+'">'+esc(r)+'</span></label> ';
   relBox.appendChild(c);
 });
 relBox.addEventListener('change', function(e){
@@ -115,12 +116,16 @@ function showAttrs(id){
          (a.n > 1 ? ' <span style="color:#888">×' + a.n + '</span>' : '') + '</div>';
   });
   document.getElementById('panel').innerHTML = h;
+}
 function showEvidence(e){
   var p = document.getElementById('panel');
   var h = '<h3>' + esc(e.source) + ' — <span class="tag" style="background:' +
           (COLORS[e.relation]||VERB_COLOR) + '">' + esc(e.relation) + '</span> → ' + esc(e.target) + '</h3>';
-  h += '<p>' + (e.relation==='共现' ? ('PMI ' + e.pmi + ' · Dice ' + e.dice + ' · ') : '') +
+  h += '<p>' + (e.relation==='共现' ? ('PMI ' + e.pmi + ' · NPMI ' + e.npmi + ' · Dice ' + e.dice + ' · ') : '') +
        '证据 ' + e.cooc + ' 句</p>';
+  if(e.margin != null) h += '<p>监督分类决策分数 ' + e.margin.toFixed(3) + '</p>';
+  if(e.probability != null) h += '<p>校准概率 ' + e.probability.toFixed(3) + '</p>';
+  if(e.patterns) h += '<p>得分 ' + e.score.toFixed(3) + ' · 第 ' + e.round + ' 轮学习 · ' + esc(e.patterns.join(' / ')) + '</p>';
   (e.evidence||[]).forEach(function(s){ h += '<div class="ev">' + esc(s) + '</div>'; });
   p.innerHTML = h;
 }
